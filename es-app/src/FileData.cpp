@@ -26,6 +26,7 @@
 #include "utils/TimeUtil.h"
 #include "views/GamelistView.h"
 #include "views/ViewController.h"
+#include "renderers/Renderer.h"
 
 #if defined(__ANDROID__)
 #include "utils/PlatformUtilAndroid.h"
@@ -2304,10 +2305,28 @@ void FileData::launchGame()
 #if defined(DEINIT_ON_LAUNCH)
 // Deinit both the AudioManager and the window which allows emulators to launch in KMS mode.
 AudioManager::getInstance().deinit();
+#if defined(__linux__) && !defined(__ANDROID__)
+const int previousScreenWidth {static_cast<int>(Renderer::getScreenWidth())};
+const int previousScreenHeight {static_cast<int>(Renderer::getScreenHeight())};
+#endif
 window->deinit();
 returnValue = Utils::Platform::launchGameUnix(command, startDirectory, false);
 AudioManager::getInstance().init();
 window->init();
+#if defined(__linux__) && !defined(__ANDROID__)
+const int currentScreenWidth {static_cast<int>(Renderer::getScreenWidth())};
+const int currentScreenHeight {static_cast<int>(Renderer::getScreenHeight())};
+if (currentScreenWidth != previousScreenWidth ||
+    currentScreenHeight != previousScreenHeight) {
+    LOG(LogInfo) << "Screen resolution changed while game was running: "
+                 << previousScreenWidth << "x" << previousScreenHeight << " to "
+                 << currentScreenWidth << "x" << currentScreenHeight
+                 << ", reloading all ES views...";
+    window->invalidateCachedBackground();
+    window->renderSplashScreen(Window::SplashScreenState::RELOADING, 0.0f);
+    ViewController::getInstance()->reloadAll();
+}
+#endif
 #else
 returnValue = Utils::Platform::launchGameUnix(command, startDirectory, runInBackground);
 #endif

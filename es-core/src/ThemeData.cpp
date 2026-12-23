@@ -21,6 +21,22 @@
 #include <algorithm>
 #include <pugixml.hpp>
 
+#if defined(__linux__) && !defined(__ANDROID__)
+#include <SDL2/SDL_events.h>
+#include <SDL2/SDL_timer.h>
+namespace {
+Uint32 sLastThemeEventPump = 0;
+void pumpThemeEvents()
+{
+    const Uint32 now {SDL_GetTicks()};
+    if (sLastThemeEventPump == 0 || now - sLastThemeEventPump >= 20) {
+        sLastThemeEventPump = now;
+        SDL_PumpEvents();
+    }
+}
+}
+#endif
+
 #if defined(__IOS__)
 #include "utils/PlatformUtilIOS.h"
 #endif
@@ -657,6 +673,9 @@ void ThemeData::loadFile(const std::map<std::string, std::string>& sysDataMap,
                          const ThemeTriggers::TriggerType trigger,
                          const bool customCollection)
 {
+#if defined(__linux__) && !defined(__ANDROID__)
+    pumpThemeEvents();
+#endif
     mCustomCollection = customCollection;
     mOverrideVariant = "";
 
@@ -1826,6 +1845,9 @@ ThemeData::ThemeCapability ThemeData::parseThemeCapabilities(const std::string& 
 void ThemeData::parseIncludes(const pugi::xml_node& root)
 {
     for (pugi::xml_node node {root.child("include")}; node; node = node.next_sibling("include")) {
+#if defined(__linux__) && !defined(__ANDROID__)
+        pumpThemeEvents();
+#endif
         ThemeException error;
         error << "ThemeData::parseIncludes(): ";
         error.setFiles(mPaths);
@@ -1897,6 +1919,9 @@ void ThemeData::parseIncludes(const pugi::xml_node& root)
         parseAspectRatios(theme);
 
         mPaths.pop_back();
+#if defined(__linux__) && !defined(__ANDROID__)
+        pumpThemeEvents();
+#endif
     }
 }
 
@@ -2164,6 +2189,9 @@ void ThemeData::parseViews(const pugi::xml_node& root)
 
     // Parse views.
     for (pugi::xml_node node {root.child("view")}; node; node = node.next_sibling("view")) {
+#if defined(__linux__) && !defined(__ANDROID__)
+        pumpThemeEvents();
+#endif
         if (!node.attribute("name"))
             throw error << ": View missing \"name\" attribute";
 
@@ -2198,6 +2226,9 @@ void ThemeData::parseView(const pugi::xml_node& root, ThemeView& view)
     error.setFiles(mPaths);
 
     for (pugi::xml_node node {root.first_child()}; node; node = node.next_sibling()) {
+#if defined(__linux__) && !defined(__ANDROID__)
+        pumpThemeEvents();
+#endif
         if (!node.attribute("name"))
             throw error << ": Element of type \"" << node.name() << "\" missing \"name\" attribute";
 

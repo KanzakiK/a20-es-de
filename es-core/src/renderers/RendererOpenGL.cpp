@@ -10,6 +10,9 @@
 
 #include "Settings.h"
 
+#include <cstdio>
+#include <cstdlib>
+
 #if defined(__APPLE__)
 #include <chrono>
 #endif
@@ -310,6 +313,11 @@ bool RendererOpenGL::createContext()
     uint8_t data[4] {255, 255, 255, 255};
     mWhiteTexture = createTexture(0, TextureType::BGRA, false, false, false, true, 1, 1, data);
 
+    return allocateScreenTextures();
+}
+
+bool RendererOpenGL::allocateScreenTextures()
+{
     unsigned int textureWidth {0};
     unsigned int textureHeight {0};
 
@@ -337,8 +345,19 @@ bool RendererOpenGL::createContext()
                                           mPostProcTexture2, 0));
 
     GL_CHECK_ERROR(glBindFramebuffer(GL_FRAMEBUFFER, mFramebuffer));
-
     return true;
+}
+
+bool RendererOpenGL::resizeWindow(const int width, const int height)
+{
+    if (!updateScreenSize(width, height))
+        return false;
+
+    destroyTexture(mPostProcTexture1);
+    destroyTexture(mPostProcTexture2);
+    mPostProcTexture1 = 0;
+    mPostProcTexture2 = 0;
+    return allocateScreenTextures();
 }
 
 void RendererOpenGL::destroyContext()
@@ -409,6 +428,7 @@ void RendererOpenGL::setSwapInterval()
 
 void RendererOpenGL::swapBuffers()
 {
+    static bool firstFramePresented {false};
 #if defined(__APPLE__) && !defined(__IOS__)
     // On macOS when running in the background, the OpenGL driver apparently does not swap
     // the frames which leads to a very fast swap time. This makes ES-DE use a lot of CPU
@@ -425,6 +445,16 @@ void RendererOpenGL::swapBuffers()
 #else
     SDL_GL_SwapWindow(getSDLWindow());
 #endif
+    if (!firstFramePresented) {
+        firstFramePresented = true;
+        const char* markerPath {std::getenv("A20_ES_READY_MARKER")};
+        if (markerPath != nullptr && markerPath[0] != '\0') {
+            if (FILE* marker = std::fopen(markerPath, "w")) {
+                std::fputs("ready\n", marker);
+                std::fclose(marker);
+            }
+        }
+    }
     GL_CHECK_ERROR(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
 }
 

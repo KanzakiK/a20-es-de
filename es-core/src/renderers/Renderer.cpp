@@ -422,6 +422,86 @@ void Renderer::deinit()
     destroyWindow();
 }
 
+bool Renderer::updateScreenSize(const int width, const int height)
+{
+    if (width <= 0 || height <= 0) {
+        LOG(LogError) << "Invalid resized window dimensions: " << width << "x" << height;
+        return false;
+    }
+
+    mWindowWidth = width;
+    mWindowHeight = height;
+    mPaddingWidth = 0;
+    mPaddingHeight = 0;
+    mScreenOffsetX = 0;
+    mScreenOffsetY = 0;
+
+    sScreenWidth = width;
+    sScreenHeight = height;
+    if (mScreenRotation == 90 || mScreenRotation == 270) {
+        const int tempVal {sScreenWidth};
+        sScreenWidth = sScreenHeight;
+        sScreenHeight = tempVal;
+    }
+
+    sIsVerticalOrientation = sScreenHeight >= sScreenWidth;
+    sScreenHeightModifier = static_cast<float>(sScreenHeight) / 1080.0f;
+    sScreenWidthModifier = static_cast<float>(sScreenWidth) / 1920.0f;
+    sScreenAspectRatio = static_cast<float>(sScreenWidth) / static_cast<float>(sScreenHeight);
+    if (sIsVerticalOrientation)
+        sScreenResolutionModifier = sScreenWidth / 1080.0f;
+    else
+        sScreenResolutionModifier = sScreenHeight / 1080.0f;
+
+    mClipStack = {};
+    glm::mat4 projection {getIdentity()};
+
+    if (mScreenRotation == 0) {
+        mViewport.x = mWindowWidth + mScreenOffsetX - sScreenWidth;
+        mViewport.y = mWindowHeight + mScreenOffsetY - sScreenHeight;
+        mViewport.w = sScreenWidth;
+        mViewport.h = sScreenHeight;
+        mProjectionMatrix = glm::ortho(0.0f, static_cast<float>(sScreenWidth),
+                                       static_cast<float>(sScreenHeight), 0.0f, -1.0f, 1.0f);
+    }
+    else if (mScreenRotation == 90) {
+        mViewport.x = mWindowWidth + mScreenOffsetX - sScreenHeight;
+        mViewport.y = mWindowHeight + mScreenOffsetY - sScreenWidth;
+        mViewport.w = sScreenHeight;
+        mViewport.h = sScreenWidth;
+        projection = glm::ortho(0.0f, static_cast<float>(sScreenHeight),
+                                static_cast<float>(sScreenWidth), 0.0f, -1.0f, 1.0f);
+        projection = glm::rotate(projection, glm::radians(90.0f), {0.0f, 0.0f, 1.0f});
+        mProjectionMatrix = glm::translate(projection, {0.0f, sScreenHeight * -1.0f, 0.0f});
+    }
+    else if (mScreenRotation == 180) {
+        mViewport.x = mWindowWidth + mScreenOffsetX - sScreenWidth;
+        mViewport.y = mWindowHeight + mScreenOffsetY - sScreenHeight;
+        mViewport.w = sScreenWidth;
+        mViewport.h = sScreenHeight;
+        projection = glm::ortho(0.0f, static_cast<float>(sScreenWidth),
+                                static_cast<float>(sScreenHeight), 0.0f, -1.0f, 1.0f);
+        projection = glm::rotate(projection, glm::radians(180.0f), {0.0f, 0.0f, 1.0f});
+        mProjectionMatrix =
+            glm::translate(projection, {sScreenWidth * -1.0f, sScreenHeight * -1.0f, 0.0f});
+    }
+    else if (mScreenRotation == 270) {
+        mViewport.x = mWindowWidth + mScreenOffsetX - sScreenHeight;
+        mViewport.y = mWindowHeight + mScreenOffsetY - sScreenWidth;
+        mViewport.w = sScreenHeight;
+        mViewport.h = sScreenWidth;
+        projection = glm::ortho(0.0f, static_cast<float>(sScreenHeight),
+                                static_cast<float>(sScreenWidth), 0.0f, -1.0f, 1.0f);
+        projection = glm::rotate(projection, glm::radians(270.0f), {0.0f, 0.0f, 1.0f});
+        mProjectionMatrix = glm::translate(projection, {sScreenWidth * -1.0f, 0.0f, 0.0f});
+    }
+
+    mProjectionMatrixNormal = glm::ortho(0.0f, static_cast<float>(sScreenWidth),
+                                         static_cast<float>(sScreenHeight), 0.0f, -1.0f, 1.0f);
+    setViewport(mViewport);
+    return true;
+}
+
 void Renderer::pushClipRect(const glm::ivec2& pos, const glm::ivec2& size)
 {
     Rect box {pos.x, pos.y, size.x, size.y};

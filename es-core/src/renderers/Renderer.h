@@ -161,6 +161,7 @@ public:
     void destroyWindow();
     bool init();
     void deinit();
+    virtual bool resizeWindow(const int width, const int height) = 0;
 
     virtual bool loadShaders() = 0;
 
@@ -234,6 +235,8 @@ public:
     virtual void swapBuffers() = 0;
 
 protected:
+    bool updateScreenSize(const int width, const int height);
+
     Rect mViewport;
     int mWindowWidth {0};
     int mWindowHeight {0};

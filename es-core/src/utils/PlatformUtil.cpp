@@ -25,6 +25,7 @@
 #include <SDL2/SDL_events.h>
 
 #if !defined(_WIN64)
+#include <sys/wait.h>
 #include <unistd.h>
 #endif
 
@@ -53,7 +54,18 @@ namespace Utils
 #elif defined(__HAIKU__)
             return system("shutdown -r");
 #else
-            return system("shutdown --reboot now");
+            pid_t pid = fork();
+            if (pid == 0) {
+                execl("/usr/local/bin/a20-system-action",
+                      "a20-system-action", "reboot", (char*)nullptr);
+                _exit(127);
+            }
+            if (pid < 0)
+                return -1;
+            int status {0};
+            if (waitpid(pid, &status, 0) < 0)
+                return -1;
+            return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 #endif
         }
 
@@ -68,7 +80,18 @@ namespace Utils
 #elif defined(__HAIKU__)
             return system("shutdown");
 #else
-            return system("shutdown --poweroff now");
+            pid_t pid = fork();
+            if (pid == 0) {
+                execl("/usr/local/bin/a20-system-action",
+                      "a20-system-action", "poweroff", (char*)nullptr);
+                _exit(127);
+            }
+            if (pid < 0)
+                return -1;
+            int status {0};
+            if (waitpid(pid, &status, 0) < 0)
+                return -1;
+            return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 #endif
         }
 

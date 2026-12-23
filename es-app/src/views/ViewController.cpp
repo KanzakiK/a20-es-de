@@ -1543,6 +1543,9 @@ void ViewController::reloadAll()
     for (auto it = cursorMap.cbegin(); it != cursorMap.cend(); ++it) {
         it->first->loadTheme(ThemeTriggers::TriggerType::NONE);
         it->first->getIndex()->resetFilters();
+#if defined(__linux__) && !defined(__ANDROID__)
+        SDL_PumpEvents();
+#endif
     }
 
     ThemeData::setThemeTransitions();
@@ -1558,6 +1561,9 @@ void ViewController::reloadAll()
         LOG(LogDebug) << "ViewController::reloadAll(): Populating gamelist for " << entryType
                       << " \"" << (*it).first->getName() << "\"";
         getGamelistView(it->first)->setCursor(it->second);
+#if defined(__linux__) && !defined(__ANDROID__)
+        SDL_PumpEvents();
+#endif
     }
 
     // Update mCurrentView since the pointers changed.
@@ -1596,6 +1602,7 @@ void ViewController::reloadAll()
 
 void ViewController::setWindowSizeChanged(const int width, const int height)
 {
+    LOG(LogInfo) << "SDL window size event: " << width << "x" << height;
 #if defined(__ANDROID__)
     std::pair<int, int> windowSize {Utils::Platform::Android::getWindowSize()};
     const int screenRotation {Settings::getInstance()->getInt("ScreenRotate")};
@@ -1612,6 +1619,16 @@ void ViewController::setWindowSizeChanged(const int width, const int height)
         mWindowChangedWidth = windowSize.first;
         mWindowChangedHeight = windowSize.second;
     }
+#else
+    if (width == static_cast<int>(mRenderer->getScreenWidth()) &&
+        height == static_cast<int>(mRenderer->getScreenHeight())) {
+        mWindowChangedWidth = 0;
+        mWindowChangedHeight = 0;
+    }
+    else {
+        mWindowChangedWidth = width;
+        mWindowChangedHeight = height;
+    }
 #endif
 }
 
@@ -1624,6 +1641,8 @@ void ViewController::checkWindowSizeChanged()
                  << mRenderer->getScreenHeight() << " to " << mWindowChangedWidth << "x"
                  << mWindowChangedHeight << ", reloading...";
 
+    const int newWidth {mWindowChangedWidth};
+    const int newHeight {mWindowChangedHeight};
     mWindowChangedWidth = 0;
     mWindowChangedHeight = 0;
 
@@ -1639,11 +1658,17 @@ void ViewController::checkWindowSizeChanged()
     while (mWindow->getGuiStackSize() > 1)
         mWindow->removeGui(mWindow->peekGui());
 
+#if defined(__linux__) && !defined(__ANDROID__)
+    LOG(LogInfo) << "Applying in-place Wayland resize without recreating the SDL window";
+    if (!mWindow->resize(newWidth, newHeight))
+        return;
+#else
     AudioManager::getInstance().deinit();
     mWindow->deinit();
     SDL_Delay(20);
     AudioManager::getInstance().init();
     mWindow->init(true);
+#endif
 
     mWindow->setLaunchedGame(false);
     mWindow->invalidateCachedBackground();

@@ -97,6 +97,7 @@ public:
 
     bool init(bool resized = false);
     void deinit();
+    bool resize(const int width, const int height);
 
     void input(InputConfig* config, Input input);
     void textInput(const std::string& text, const bool pasting = false);
@@ -207,6 +208,9 @@ public:
 private:
     Window() noexcept;
     ~Window();
+
+    void initGui(const bool resized);
+    void deinitGui();
 
     // Returns true if at least one component on the stack is processing.
     bool isProcessing();

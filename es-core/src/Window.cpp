@@ -114,11 +114,25 @@ GuiComponent* Window::peekGui()
 
 bool Window::init(bool resized)
 {
+    const int previousScreenWidth {static_cast<int>(Renderer::getScreenWidth())};
+    const int previousScreenHeight {static_cast<int>(Renderer::getScreenHeight())};
+
     if (!mRenderer->init()) {
         LOG(LogError) << "Renderer failed to initialize.";
         return false;
     }
 
+    if (static_cast<int>(Renderer::getScreenWidth()) != previousScreenWidth ||
+        static_cast<int>(Renderer::getScreenHeight()) != previousScreenHeight) {
+        resized = true;
+    }
+
+    initGui(resized);
+    return true;
+}
+
+void Window::initGui(const bool resized)
+{
     InputManager::getInstance().init();
 
     ResourceManager::getInstance().reloadAll();
@@ -165,7 +179,9 @@ bool Window::init(bool resized)
         mSplash->setResize(0.0f, glm::clamp(mRenderer->getScreenHeight() * 0.62f, 0.0f,
                                             mRenderer->getScreenWidth() * 0.42f));
 
-    mSplash->setImage(":/graphics/splash.svg");
+    // The bundled vector splash is very slow to rasterize from cold storage.
+    // Use the pre-rendered transparent copy generated from the same SVG.
+    mSplash->setImage(":/graphics/splash.png");
     mSplash->setPosition((mRenderer->getScreenWidth() - mSplash->getSize().x) / 2.0f,
                          (mRenderer->getScreenHeight() - mSplash->getSize().y) / 2.0f * 0.6f);
 
@@ -225,11 +241,15 @@ bool Window::init(bool resized)
     // Update our help because font sizes probably changed.
     if (peekGui())
         peekGui()->updateHelpPrompts();
-
-    return true;
 }
 
 void Window::deinit()
+{
+    deinitGui();
+    mRenderer->deinit();
+}
+
+void Window::deinitGui()
 {
     // Hide all GUI elements on uninitialisation - this disable.
     for (auto it = mGuiStack.cbegin(); it != mGuiStack.cend(); ++it)
@@ -253,7 +273,17 @@ void Window::deinit()
 
     InputManager::getInstance().deinit();
     ResourceManager::getInstance().unloadAll();
-    mRenderer->deinit();
+}
+
+bool Window::resize(const int width, const int height)
+{
+    deinitGui();
+    if (!mRenderer->resizeWindow(width, height)) {
+        LOG(LogError) << "Renderer failed to resize to " << width << "x" << height;
+        return false;
+    }
+    initGui(true);
+    return true;
 }
 
 void Window::input(InputConfig* config, Input input)

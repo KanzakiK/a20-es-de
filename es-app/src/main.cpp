@@ -507,6 +507,14 @@ void applicationLoop()
 #endif
         if (SDL_PollEvent(&event)) {
             do {
+#if defined(__linux__) && !defined(__ANDROID__)
+                if (event.type == SDL_WINDOWEVENT &&
+                    event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
+                    ViewController::getInstance()->setWindowSizeChanged(
+                        static_cast<int>(event.window.data1),
+                        static_cast<int>(event.window.data2));
+                }
+#endif
 #if defined(__ANDROID__)
                 if (event.type == SDL_WINDOWEVENT &&
                     event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
@@ -548,6 +556,27 @@ void applicationLoop()
 #endif
             } while (SDL_PollEvent(&event));
         }
+
+#if defined(__linux__) && !defined(__ANDROID__)
+        // Reconcile the SDL window size with the renderer each frame. This is a
+        // fallback for a missed Wayland resize notification, especially when
+        // ES-DE recreates its window after returning from a game.
+        if (renderer != nullptr && renderer->getSDLWindow() != nullptr) {
+            int actualWidth {0};
+            int actualHeight {0};
+            SDL_GetWindowSize(renderer->getSDLWindow(), &actualWidth, &actualHeight);
+            if (actualWidth > 0 && actualHeight > 0 &&
+                (actualWidth != static_cast<int>(renderer->getScreenWidth()) ||
+                 actualHeight != static_cast<int>(renderer->getScreenHeight()))) {
+                ViewController::getInstance()->setWindowSizeChanged(actualWidth, actualHeight);
+            }
+        }
+
+        // Coalesce all resize events from this batch. A resize reload pumps
+        // Wayland events while it runs, so this also prevents queued events
+        // from triggering several sequential 13-second theme reloads.
+        ViewController::getInstance()->checkWindowSizeChanged();
+#endif
 
         int curTime {static_cast<int>(SDL_GetTicks())};
         int deltaTime {curTime - lastTime};

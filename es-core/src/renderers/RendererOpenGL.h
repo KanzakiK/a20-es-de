@@ -40,6 +40,7 @@ public:
     void setup() override;
     bool createContext() override;
     void destroyContext() override;
+    bool resizeWindow(const int width, const int height) override;
 
     void setMatrix(const glm::mat4& matrix) override;
     void setViewport(const Rect& viewport) override;
@@ -78,6 +79,7 @@ public:
 
 private:
     RendererOpenGL() noexcept;
+    bool allocateScreenTextures();
 
     std::vector<std::shared_ptr<ShaderOpenGL>> mShaderProgramVector;
     GLuint mShaderFBO1;
